@@ -28,6 +28,8 @@ Le skill usano l'esecuzione del codice di Claude: va attivata nelle impostazioni
 
 Gli script girano nell'ambiente di esecuzione del codice di Claude, sui file della tua conversazione: scrivono Word, Excel e PDF con le librerie Python e con LibreOffice, se c'è. Non si collegano a internet, non scaricano niente e non mandano dati a Plintify né ad altri. Quando una skill chiede di cercare una norma sul web, la ricerca la fa Claude con i suoi strumenti, come in ogni altra conversazione.
 
+Che cosa eseguono, per intero: gli script Python in `skills/*/scripts/` (sorgente leggibile, nessun pacchetto da installare); da `stile.py`, LibreOffice senza interfaccia (`soffice --headless`), con un profilo temporaneo nella cartella di lavoro (`-env:UserInstallation`, un'opzione di LibreOffice, non una variabile d'ambiente), per ricalcolare le formule e fare il PDF, e `pdftotext` per rileggere il PDF prodotto; per misurare i testi, `stile.py` legge i file dei caratteri dalle cartelle dei font del sistema. Non leggono variabili d'ambiente, chiavi o credenziali. Gli indirizzi come `http://schemas.openxmlformats.org/...` nel codice sono i nomi degli schemi XML di Word ed Excel, scritti dentro i file: nessuno script li contatta.
+
 ## Avvertenza
 
 I documenti che Claude scrive con queste skill sono bozze di lavoro: li controlla e li firma un tecnico abilitato, che ne risponde.
