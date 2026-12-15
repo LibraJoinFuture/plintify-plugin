@@ -2,8 +2,9 @@
 
 Grafica di stampa approvata (novembre 2026): Arial, testo a bandiera, testata solo sulla prima pagina (logo a sinistra, tipo di
 documento a destra, poi titolo del lavoro e riga dei dati), tabelle con la testata celeste e i fili chiari, totali su fascia chiara, il
-totale finale in un riquadro, firme con la riga e il nome sotto. Il piè di pagina (azienda, riga del piano, pagina) lo scrive
-l'applicazione all'uscita: qui non si scrive. Negli Excel la riga del piano sta anche in una cella in fondo al primo foglio.
+totale finale in un riquadro, firme con la riga e il nome sotto. Il piè di pagina lo scrive `salva`, uguale in ogni Word e in ogni
+foglio: a sinistra chi emette il documento (`Marchio.azienda`, se c'è), a destra la riga del piano e la pagina «N / M». Negli Excel la riga
+del piano sta anche in una cella in fondo al primo foglio.
 
 Uso da python, con lo script accanto:
 
@@ -13,7 +14,8 @@ Uso da python, con lo script accanto:
 
 Da riga di comando:
 
-    python3 stile.py controlla <file.xlsx> [--sistema]   # testo tagliato e parole più larghe della colonna
+    python3 stile.py controlla <file.xlsx> [--sistema]   # testo tagliato, parole più larghe della colonna, formule senza valore
+    python3 stile.py pdf <file> [--pdfa]                  # il PDF accanto al file; in PDF/A-2b per un documento di gara, o con --pdfa
     python3 stile.py prova <cartella>                     # un Word e un Excel d'esempio, da guardare in PDF
 """
 from __future__ import annotations
@@ -87,6 +89,9 @@ class Marchio:
     intestazione: list[str] = field(default_factory=list)
     emittente: str = 'azienda'
     gara: bool = False
+    # Chi emette il documento, per il piè di pagina: il nome (in grassetto), poi sede e partita IVA su una riga, poi REA e capitale
+    # sociale se servono. Solo ciò che l'utente o le sue carte dicono; vuoto, il piè porta la riga del piano e la pagina.
+    azienda: list[str] = field(default_factory=list)
 
     @staticmethod
     def dalle_carte(cartella: str = CARTE_DEL_MARCHIO) -> 'Marchio':
@@ -106,6 +111,8 @@ class Marchio:
             m.logo = os.path.join(cartella, d['logo']) if d['logo'] else None
         if 'riga' in d:
             m.riga = d['riga'] or None
+        if isinstance(d.get('azienda'), list):
+            m.azienda = [str(r) for r in d['azienda']]
         return m
 
     def senza_logo(self, *righe: str) -> 'Marchio':
@@ -120,7 +127,7 @@ class Marchio:
     def per_la_gara(self) -> 'Marchio':
         """Per un documento di gara: firme «Documento firmato digitalmente ai sensi del D.Lgs. 82/2005» al posto della riga a mano, e il
         PDF che l'applicazione ne fa esce in PDF/A."""
-        return Marchio(self.colori, self.logo, self.riga, list(self.intestazione), self.emittente, True)
+        return Marchio(self.colori, self.logo, self.riga, list(self.intestazione), self.emittente, True, list(self.azienda))
 
 
 FIRMA_DIGITALE = 'Documento firmato digitalmente ai sensi del D.Lgs. 82/2005'
@@ -133,10 +140,169 @@ def _proprieta(m: Marchio) -> dict:
     return {'PlintifyEmittente': m.emittente, 'PlintifyPdfA': 'true' if m.gara else 'false'}
 
 
+# ── il piè di pagina ────────────────────────────────────────────────────────
+# A sinistra chi emette il documento, a destra la riga del piano e la pagina «N / M»: il nome a 7,5 punti in grassetto, il resto a 7.
+PIEDE_NOME, PIEDE_TESTO = '2B3D5E', '59677B'
+PIEDE_CORPO_NOME, PIEDE_CORPO = 7.5, 7
+PIEDE_SEPARATORE = '  ·  '
+_CARTA = {8: (11.69, 16.54), 9: (8.27, 11.69)}   # A3 e A4, in pollici
+
+
+def _piede(m: 'Marchio') -> tuple[list[str], str | None]:
+    """Le righe di chi emette e la riga del piano, per chi emette il file: i dati dell'azienda solo se l'azienda lo emette a suo nome
+    (dove il logo non c'è non ci sono nemmeno loro); un documento anonimo non ha nemmeno la riga del piano. La pagina resta sempre."""
+    if m.emittente == 'anonimo':
+        return [], None
+    if m.emittente != 'azienda':
+        return [], m.riga
+    return [r.strip() for r in m.azienda if r and r.strip()], m.riga
+
+
+def codice_del_pie(m: 'Marchio', scala: float = 1.0) -> str:
+    """Il codice del piè di un foglio di Excel stampato a `scala`. Excel e LibreOffice rimpiccioliscono il piè insieme al foglio, quindi
+    il corpo scritto è quello stampato diviso la scala. Oltre i 255 caratteri di Excel si tolgono prima i colori, poi i caratteri: il
+    testo resta intero, anche quando l'ultimo ripiego supera ancora i 255 (lo dice `scrivi_il_pie`, con un avviso)."""
+    s = min(1.0, scala) if scala > 0 else 1.0
+    corpo = lambda punti: max(1, min(72, round(punti / s)))   # noqa: E731
+    # Un testo che comincia con una cifra, subito dopo il codice della dimensione, verrebbe letto come parte del numero («&8» + «2B
+    # Costruzioni» = corpo 82): lo stacca uno spazio.
+    testo = lambda t: (' ' if t[:1].isdigit() else '') + t.replace('&', '&&')   # noqa: E731
+    azienda, riga = _piede(m)
+
+    def scrivi(colori: bool, caratteri: bool) -> str:
+        def stile(grassetto, punti, colore):
+            return ('&"Arial,%s"' % ('Bold' if grassetto else 'Regular') if caratteri else '') + '&%d' % corpo(punti) + ('&K' + colore if colori else '')
+        testo_ = (lambda t: t.replace('&', '&&')) if colori else testo   # dopo il colore (sei cifre fisse) la cifra non si confonde
+
+        normale = stile(False, PIEDE_CORPO, PIEDE_TESTO)
+        codice = ''
+        if azienda:
+            codice += '&L' + stile(True, PIEDE_CORPO_NOME, PIEDE_NOME) + testo_(azienda[0])
+            for r in azienda[1:]:
+                codice += '\n' + normale + testo_(r)
+        return codice + '&R' + normale + (testo_(riga + PIEDE_SEPARATORE) if riga else '') + '&P / &N'
+
+    prove = [scrivi(True, True), scrivi(False, True), scrivi(False, False)]
+    return next((c for c in prove if len(c) <= 255), prove[-1])
+
+
+def _scala_di_stampa(ws) -> float:
+    """La scala con cui il foglio va in stampa: quella scritta, o quella di «adatta alla larghezza» (larghezza utile della pagina sulla
+    larghezza delle colonne stampate, mai sopra 1)."""
+    from openpyxl.utils import get_column_letter, range_boundaries
+    adatta = ws.sheet_properties.pageSetUpPr is not None and ws.sheet_properties.pageSetUpPr.fitToPage
+    if not adatta:
+        return max(0.1, min(1.0, (ws.page_setup.scale or 100) / 100))
+    largo, alto = _CARTA.get(ws.page_setup.paperSize or 9, _CARTA[9])
+    if ws.page_setup.orientation == 'landscape':
+        largo = alto
+    utile = largo - (ws.page_margins.left or 0) - (ws.page_margins.right or 0)
+    prima, ultima = 1, ws.max_column
+    area = ws.print_area
+    if area:
+        area = area[0] if isinstance(area, (list, tuple)) else area.split(',')[0]
+        prima, _, ultima, _ = range_boundaries(area.split('!')[-1].replace('$', ''))
+    contenuto = 0.0
+    for k in range(prima, ultima + 1):
+        d = ws.column_dimensions.get(get_column_letter(k))
+        if d is not None and d.hidden:
+            continue
+        caratteri = d.width if d is not None and d.width else 8.43
+        contenuto += math.floor(caratteri * 7 + 5) / 96
+    return max(0.1, min(1.0, utile / contenuto)) if contenuto > 0 else 1.0
+
+
+def scrivi_il_pie(wb, m: 'Marchio'):
+    """Il piè di pagina in ogni foglio del libro, col corpo calcolato sulla scala di stampa del foglio. Lo chiama `NuovoExcel.salva`; gli
+    script che salvano da sé lo chiamano prima di salvare."""
+    for ws in wb.worksheets:
+        codice = codice_del_pie(m, _scala_di_stampa(ws))
+        if len(codice) > 255:
+            print('Attenzione: il piè di pagina del foglio «%s» è di %d caratteri, oltre i 255 che Excel accetta: i dati di chi emette sono '
+                  'troppo lunghi per il piè. Accorcia le righe di `Marchio(azienda=[…])` e risalva.' % (ws.title, len(codice)), file=sys.stderr)
+        sinistra, _, destra = codice.partition('&R')
+        for pagina in (ws.oddFooter, ws.evenFooter, ws.firstFooter):
+            pagina.left.text = sinistra[2:] if sinistra.startswith('&L') else None
+            pagina.center.text = None
+            pagina.right.text = destra
+
+
+def _la_fonte(fonte: str) -> str:
+    """«Fonte: …» una volta sola, anche quando il testo arriva già con «Fonte:» davanti."""
+    return 'Fonte: ' + re.sub(r'^\s*(fonte\s*:\s*)+', '', str(fonte), flags=re.I)
+
+
+def note_di_lavoro(percorso: str) -> list[str]:
+    """I commenti di un Word (le fonti, le proposte da confermare, «Da completare»), col loro testo: nel PDF non compaiono."""
+    import zipfile
+    from xml.etree import ElementTree as ET
+    W = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
+    try:
+        with zipfile.ZipFile(percorso) as z:
+            if 'word/comments.xml' not in z.namelist():
+                return []
+            radice = ET.fromstring(z.read('word/comments.xml'))
+    except (OSError, zipfile.BadZipFile, ET.ParseError):
+        return []
+    return [t for t in (''.join(x.text or '' for x in c.iter(W + 't')).strip() for c in radice.iter(W + 'comment')) if t]
+
+
+def in_pdf(percorso: str, pdfa: bool | None = None) -> str | None:
+    """Il PDF del Word o dell'Excel, accanto al file, fatto da LibreOffice; None se LibreOffice non c'è o non riesce. Un documento di gara
+    (`per_la_gara`, proprietà PlintifyPdfA del file) esce in PDF/A-2b, il formato per la conservazione che chiedono le piattaforme di
+    gara e la firma digitale; `pdfa` lo forza o lo toglie."""
+    import shutil, subprocess, tempfile, zipfile
+    soffice = shutil.which('soffice') or shutil.which('libreoffice')
+    if not soffice:
+        return None
+    if pdfa is None:
+        try:
+            with zipfile.ZipFile(percorso) as z:
+                custom = z.read('docProps/custom.xml').decode('utf-8') if 'docProps/custom.xml' in z.namelist() else ''
+        except (OSError, zipfile.BadZipFile):
+            custom = ''
+        pdfa = bool(re.search(r'name="PlintifyPdfA"[^>]*>\s*<vt:lpwstr\b[^>]*>true<', custom))
+    filtro = {'.docx': 'writer_pdf_Export', '.xlsx': 'calc_pdf_Export', '.pptx': 'impress_pdf_Export'}.get(os.path.splitext(percorso)[1].lower())
+    if not filtro:
+        return None
+    come = 'pdf:%s:{"SelectPdfVersion":{"type":"long","value":"2"}}' % filtro if pdfa else 'pdf:' + filtro
+    uscita = os.path.splitext(os.path.abspath(percorso))[0] + '.pdf'
+    with tempfile.TemporaryDirectory() as cartella:
+        # I numeri all'italiana (1.260,00) anche dove LibreOffice parte in inglese: il profilo usa e getta nasce con la lingua italiana.
+        os.makedirs(os.path.join(cartella, 'profilo', 'user'), exist_ok=True)
+        with open(os.path.join(cartella, 'profilo', 'user', 'registrymodifications.xcu'), 'w', encoding='utf-8') as xcu:
+            xcu.write('<?xml version="1.0" encoding="UTF-8"?>\n<oor:items xmlns:oor="http://openoffice.org/2001/registry" '
+                      'xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">\n'
+                      + ''.join(f'<item oor:path="/org.openoffice.Setup/L10N"><prop oor:name="{nome}" oor:op="fuse"><value>it-IT</value></prop></item>\n'
+                                for nome in ('ooSetupSystemLocale', 'ooLocale'))
+                      + '<item oor:path="/org.openoffice.Office.Linguistic/General"><prop oor:name="DefaultLocale" oor:op="fuse">'
+                        '<value>it-IT</value></prop></item>\n</oor:items>\n')
+        try:
+            _lancia([soffice, '--headless', f'-env:UserInstallation=file://{cartella}/profilo', '--convert-to', come,
+                     '--outdir', cartella, os.path.abspath(percorso)])
+        except (subprocess.SubprocessError, OSError):
+            return None
+        fatto = os.path.join(cartella, os.path.basename(uscita))
+        if not os.path.exists(fatto):
+            return None
+        if pdfa:   # le opzioni del PDF/A le capisce LibreOffice dalla 7.4: una versione più vecchia fa un PDF normale senza dirlo
+            with open(fatto, 'rb') as f:
+                if b'pdfaid:part' not in f.read():
+                    print('Attenzione: %s non è uscito in PDF/A (questa versione di LibreOffice non lo fa con le opzioni date). Per una '
+                          'gara o per la firma digitale va rifatto in PDF/A con un altro strumento.' % os.path.basename(uscita), file=sys.stderr)
+        shutil.move(fatto, uscita)
+    return uscita
+
+
 def _scrivi_proprieta(percorso: str, proprieta: dict, anonimo: bool):
     """Scrive docProps/custom.xml nel pacchetto (Word o Excel) e, per un documento anonimo, svuota autore e ultimo autore."""
-    import zipfile, shutil, tempfile, re
+    import zipfile, shutil, tempfile, re, json
     from xml.sax.saxutils import escape
+    proprieta = dict(proprieta)
+    if percorso.lower().endswith('.xlsx'):
+        piedi = _piedi_del_pacchetto(percorso)
+        if piedi:
+            proprieta['PlintifyPie'] = json.dumps(piedi, ensure_ascii=False)
     voci = ''.join(
         f'<property fmtid="{{D5CDD505-2E9C-101B-9397-08002B2CF9AE}}" pid="{i + 2}" name="{escape(k)}"><vt:lpwstr>{escape(v)}</vt:lpwstr></property>'
         for i, (k, v) in enumerate(proprieta.items()))
@@ -161,9 +327,243 @@ def _scrivi_proprieta(percorso: str, proprieta: dict, anonimo: bool):
                 for tag in ('dc:creator', 'cp:lastModifiedBy'):
                     t = re.sub(rf'(<{tag}\b[^>]*>).*?(</{tag}>)', r'\1\2', t, flags=re.S)
                 dati = t.encode('utf-8')
-            zout.writestr(item, dati)
+            zout.writestr(item, _a_capo_nel_pie(item.filename, dati))
         zout.writestr('docProps/custom.xml', custom)
     shutil.move(tmp, percorso)
+
+
+def _a_capo_nel_pie(nome: str, dati: bytes) -> bytes:
+    """openpyxl scrive l'a capo del piè di un foglio come «_x000a_», che LibreOffice stampa così com'è: nel piè torna un a capo vero."""
+    if not nome.startswith('xl/worksheets/') or b'_x000a_' not in dati:
+        return dati
+    t = dati.decode('utf-8')
+    return re.sub(r'<headerFooter\b.*?</headerFooter>', lambda h: h.group(0).replace('_x000a_', '\n'), t, flags=re.S).encode('utf-8')
+
+
+def _piedi_del_pacchetto(percorso: str) -> dict:
+    """Foglio → l'elemento <headerFooter> del suo piè, com'è nel file (con l'a capo vero). È il piè scritto da `scrivi_il_pie`: lo tiene
+    la proprietà PlintifyPie, perché openpyxl, quando rilegge e risalva il file, lo riscrive male (la & di un nome letta come cambio di
+    sezione, un solo carattere, corpo e colore per sezione)."""
+    import zipfile
+    with zipfile.ZipFile(percorso) as z:
+        piedi = {}
+        for nome, parte in _fogli_del_pacchetto(z).items():
+            t = _a_capo_nel_pie(parte, z.read(parte)).decode('utf-8')
+            h = re.search(r'<headerFooter\b.*?</headerFooter>', t, re.S)
+            if h:
+                piedi[nome] = h.group(0)
+        return piedi
+
+
+def _piedi_attesi(percorso: str) -> dict:
+    """Il piè di ogni foglio com'era quando lo ha scritto `scrivi_il_pie` (la proprietà PlintifyPie); {} se il file non l'ha."""
+    import json, zipfile
+    from xml.sax.saxutils import unescape
+    try:
+        with zipfile.ZipFile(percorso) as z:
+            custom = z.read('docProps/custom.xml').decode('utf-8') if 'docProps/custom.xml' in z.namelist() else ''
+    except (OSError, zipfile.BadZipFile):
+        return {}
+    v = re.search(r'name="PlintifyPie"[^>]*>\s*<vt:lpwstr\b[^>]*>(.*?)</vt:lpwstr>', custom, re.S)
+    if not v:
+        return {}
+    try:
+        return json.loads(unescape(v.group(1), {'&quot;': '"', '&apos;': "'"}))
+    except ValueError:
+        return {}
+
+
+def piedi_cambiati(percorso: str) -> list[str]:
+    """I fogli il cui piè non è più quello scritto da `scrivi_il_pie` (per esempio dopo un risalvataggio con openpyxl)."""
+    attesi = _piedi_attesi(percorso)
+    if not attesi:
+        return []
+    ora = _piedi_del_pacchetto(percorso)
+    return [nome for nome, pie in attesi.items() if nome in ora and _testo_del_pie(ora[nome]) != _testo_del_pie(pie)]
+
+
+def _testo_del_pie(elemento: str) -> str:
+    """Il codice del piè (oddFooter) com'è letto da Excel: lo stesso piè riscritto da LibreOffice cambia solo la forma dell'XML (entità,
+    colori in minuscolo, attributi), e non è un piè cambiato."""
+    from xml.sax.saxutils import unescape
+    m = re.search(r'<oddFooter\b[^>]*>(.*?)</oddFooter>', elemento, re.S)
+    testo = unescape(m.group(1), {'&quot;': '"', '&apos;': "'", '&#10;': '\n', '&#183;': '·'}) if m else ''
+    return re.sub(r'&K([0-9A-Fa-f]{6})', lambda k: '&K' + k.group(1).upper(), testo.replace('\r\n', '\n'))
+
+
+def rimetti_il_pie(percorso: str) -> bool:
+    """Rimette byte per byte il piè scritto da `scrivi_il_pie` in ogni foglio dove openpyxl, risalvando, lo ha cambiato. Va chiamata dopo
+    ogni risalvataggio con openpyxl di un Excel fatto con stile (lo fa `controlla --sistema`). False se il file non ha il piè atteso."""
+    import shutil, tempfile, zipfile
+    attesi = _piedi_attesi(percorso)
+    if not attesi:
+        _sistema_il_pie(percorso)
+        return False
+    tmp = tempfile.mktemp(suffix=os.path.splitext(percorso)[1])
+    with zipfile.ZipFile(percorso) as zin, zipfile.ZipFile(tmp, 'w', zipfile.ZIP_DEFLATED) as zout:
+        nome_di = {parte: nome for nome, parte in _fogli_del_pacchetto(zin).items()}
+        for item in zin.infolist():
+            dati = zin.read(item.filename)
+            pie = attesi.get(nome_di.get(item.filename, ''))
+            if pie is not None:
+                t = _a_capo_nel_pie(item.filename, dati).decode('utf-8')
+                dati = re.sub(r'<headerFooter\b.*?</headerFooter>', lambda _m: pie, t, count=1, flags=re.S).encode('utf-8')
+            zout.writestr(item, dati)
+    shutil.move(tmp, percorso)
+    return True
+
+
+def _sistema_il_pie(percorso: str):
+    """Dopo ogni salvataggio con openpyxl: rimette l'a capo vero nel piè dei fogli."""
+    import shutil, tempfile, zipfile
+    with zipfile.ZipFile(percorso) as z:
+        if not any(n.startswith('xl/worksheets/') and b'_x000a_' in z.read(n) for n in z.namelist()):
+            return
+    tmp = tempfile.mktemp(suffix=os.path.splitext(percorso)[1])
+    with zipfile.ZipFile(percorso) as zin, zipfile.ZipFile(tmp, 'w', zipfile.ZIP_DEFLATED) as zout:
+        for item in zin.infolist():
+            zout.writestr(item, _a_capo_nel_pie(item.filename, zin.read(item.filename)))
+    shutil.move(tmp, percorso)
+
+
+def _lancia(comando: list, secondi: int = 180):
+    """Lancia LibreOffice in un gruppo di processi suo: allo scadere del tempo si ferma tutto il gruppo, non solo il lanciatore (soffice.bin
+    resterebbe vivo)."""
+    import signal, subprocess
+    p = subprocess.Popen(comando, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+    try:
+        p.communicate(timeout=secondi)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except (OSError, AttributeError):
+            p.kill()
+        p.communicate()
+        raise
+    if p.returncode:
+        raise subprocess.CalledProcessError(p.returncode, comando)
+
+
+_CELLA_CON_FORMULA = re.compile(r'<c\b([^>]*)>\s*(<f\b[^>]*/>|<f\b[^>]*>.*?</f>)\s*(?:<v\s*/>|<v>[^<]*</v>)?\s*</c>', re.S)
+
+
+def _fogli_del_pacchetto(zin) -> dict:
+    """Nome del foglio → parte del pacchetto (xl/worksheets/sheetN.xml), da xl/workbook.xml e dalle sue relazioni."""
+    from xml.sax.saxutils import unescape
+    libro = zin.read('xl/workbook.xml').decode('utf-8')
+    rel = zin.read('xl/_rels/workbook.xml.rels').decode('utf-8')
+    parti = {}
+    for r in re.findall(r'<Relationship\b[^>]*>', rel):
+        i, t = re.search(r'\bId="([^"]+)"', r), re.search(r'\bTarget="([^"]+)"', r)
+        if i and t:
+            parti[i.group(1)] = t.group(1).lstrip('/') if t.group(1).startswith('/') else 'xl/' + t.group(1)
+    fogli = {}
+    for f in re.findall(r'<sheet\b[^>]*>', libro):
+        n, i = re.search(r'\bname="([^"]*)"', f), re.search(r'\br:id="([^"]+)"', f)
+        if n and i and i.group(1) in parti:
+            fogli[unescape(n.group(1), {'&quot;': '"', '&apos;': "'"})] = parti[i.group(1)]
+    return fogli
+
+
+def ricalcola(percorso: str) -> bool:
+    """Scrive accanto a ogni formula dell'Excel il suo risultato. openpyxl salva le formule senza valore: Excel e LibreOffice le
+    ricalcolano all'apertura, ma le anteprime e molti visualizzatori mostrano la cella vuota. I risultati li calcola LibreOffice su una
+    copia; nel file entra solo il valore di ogni cella con una formula, e tutto il resto (altezze, area di stampa, intestazioni, stili)
+    resta byte per byte com'era. False se LibreOffice non c'è o non riesce: il file resta com'è e `controlla` lo dice. Chi salva un
+    file usa `ricalcola_o_avvisa`, che lo dice subito."""
+    import shutil
+    import subprocess
+    import tempfile
+    import zipfile
+    from xml.sax.saxutils import escape
+    soffice = shutil.which('soffice') or shutil.which('libreoffice')
+    if not soffice:
+        return False
+    with tempfile.TemporaryDirectory() as cartella:
+        copia = os.path.join(cartella, 'libro.xlsx')
+        shutil.copyfile(percorso, copia)
+        try:
+            _lancia([soffice, '--headless', f'-env:UserInstallation=file://{cartella}/profilo', '--convert-to', 'xlsx',
+                     '--outdir', os.path.join(cartella, 'calcolato'), copia])
+            from openpyxl import load_workbook
+            from openpyxl.utils.datetime import to_excel
+            calcolato = load_workbook(os.path.join(cartella, 'calcolato', 'libro.xlsx'), data_only=True)
+            # le celle il cui risultato è un testo (anche vuoto): lì un valore vuoto è il risultato, non un calcolo mancato
+            testi = {}
+            with zipfile.ZipFile(os.path.join(cartella, 'calcolato', 'libro.xlsx')) as zc:
+                for nome_foglio, parte in _fogli_del_pacchetto(zc).items():
+                    testi[nome_foglio] = set(re.findall(r'<c\b[^>]*\br="([A-Z]+[0-9]+)"[^>]*\bt="str"', zc.read(parte).decode('utf-8')))
+        except Exception:
+            return False
+        import datetime
+        tmp = os.path.join(cartella, 'nuovo.xlsx')
+        with zipfile.ZipFile(percorso) as zin, zipfile.ZipFile(tmp, 'w', zipfile.ZIP_DEFLATED) as zout:
+            parte_di = {parte: nome for nome, parte in _fogli_del_pacchetto(zin).items()}
+            for item in zin.infolist():
+                dati = zin.read(item.filename)
+                nome = parte_di.get(item.filename)
+                if nome is not None and nome in calcolato.sheetnames:
+                    ws = calcolato[nome]
+
+                    def con_il_valore(m, ws=ws, nome=nome):
+                        attributi, formula = m.group(1), m.group(2)
+                        cella = re.search(r'\br="([A-Z]+[0-9]+)"', attributi)
+                        if not cella:
+                            return m.group(0)
+                        v = ws[cella.group(1)].value
+                        attributi = re.sub(r'\s+t="[^"]*"', '', attributi)
+                        if isinstance(v, bool):
+                            return f'<c{attributi} t="b">{formula}<v>{int(v)}</v></c>'
+                        if isinstance(v, (datetime.datetime, datetime.date, datetime.time, datetime.timedelta)):
+                            v = to_excel(v)
+                        if isinstance(v, (int, float)):
+                            return f'<c{attributi}>{formula}<v>{v!r}</v></c>'
+                        if isinstance(v, str) and ws[cella.group(1)].data_type == 'e':
+                            return f'<c{attributi} t="e">{formula}<v>{escape(v)}</v></c>'
+                        if v is None and cella.group(1) not in testi.get(nome, ()):
+                            return m.group(0)   # LibreOffice non ha dato un valore: la cella resta senza, e `controlla` lo dice
+                        return f'<c{attributi} t="str">{formula}<v>{escape(v or "")}</v></c>'
+
+                    dati = _CELLA_CON_FORMULA.sub(con_il_valore, dati.decode('utf-8')).encode('utf-8')
+                zout.writestr(item, dati)
+        shutil.move(tmp, percorso)
+    return True
+
+
+def ricalcola_o_avvisa(percorso: str, nome: str | None = None) -> bool:
+    """`ricalcola`, e se dopo restano formule senza valore lo dice su stderr: è l'avviso di ogni script che salva un Excel (stile, sal,
+    nuovi_prezzi, chiusura). `nome` è il file come lo vede l'utente, quando si salva su una copia di prova. True se ogni formula ha il
+    suo valore."""
+    ricalcola(percorso)
+    senza = sum(p['quante'] for p in formule_senza_valore(percorso) if p['tipo'] == 'formule senza valore')
+    if senza:
+        print('Attenzione: %d formule di %s non hanno il loro valore (LibreOffice non c\'è o non ha ricalcolato): nelle anteprime importi e '
+              'totali sono vuoti. Ricalcola il file prima di consegnarlo, poi lancia `stile.py controlla`.' % (senza, nome or os.path.basename(percorso)),
+              file=sys.stderr)
+    return not senza
+
+
+def formule_senza_valore(percorso: str) -> list[dict]:
+    """Le formule dell'Excel che non hanno un risultato scritto nel file (vuote nelle anteprime) o che danno un errore."""
+    import zipfile
+    from xml.sax.saxutils import unescape
+    problemi = []
+    with zipfile.ZipFile(percorso) as z:
+        for nome, parte in _fogli_del_pacchetto(z).items():
+            vuote = []
+            for m in re.finditer(r'<c\b([^>]*)>\s*(?:<f\b[^>]*/>|<f\b[^>]*>.*?</f>)\s*(?:<v\s*/>|<v>([^<]*)</v>)?\s*</c>', z.read(parte).decode('utf-8'), re.S):
+                cella = re.search(r'\br="([A-Z]+[0-9]+)"', m.group(1))
+                tipo = re.search(r'\bt="([^"]*)"', m.group(1))
+                tipo = tipo.group(1) if tipo else 'n'
+                if tipo == 'e':
+                    problemi.append({'foglio': nome, 'cella': cella.group(1) if cella else '?', 'tipo': 'formula con un errore',
+                                     'testo': unescape(m.group(2) or ''), 'rimedio': 'correggi la formula o le celle che legge'})
+                elif not m.group(2) and tipo != 'str':
+                    vuote.append(cella.group(1) if cella else '?')
+            if vuote:
+                problemi.append({'foglio': nome, 'tipo': 'formule senza valore', 'quante': len(vuote), 'celle': vuote,
+                                 'rimedio': 'ricalcola il file (stile.ricalcola, serve LibreOffice): nelle anteprime queste celle sono vuote'})
+    return problemi
 
 
 # ── Word ────────────────────────────────────────────────────────────────────
@@ -802,7 +1202,7 @@ class NuovoWord:
             valore = 'da completare' if valore is None else valore
             self.scrivi(p, valore, self.CORPO, False, self.c.FAINT if str(valore).startswith('da ') else self.c.INK)
             if fonte:   # la carta da cui viene il dato: il commento del valore, non una riga stampata («più chiaro»)
-                self.fonte('Fonte: ' + fonte, dove=p)
+                self.fonte(_la_fonte(fonte), dove=p)
             self._riga_ferma(t.rows[k])
             if k < len(coppie) - 1:
                 for c in t.rows[k].cells:
@@ -1027,7 +1427,7 @@ class NuovoWord:
         if not testi:
             h.paragraph_format.keep_with_next = False
         if fonte:
-            self.fonte('Fonte: ' + fonte, dove=h)
+            self.fonte(_la_fonte(fonte), dove=h)
         return h
 
     def categoria(self, titolo: str):
@@ -1061,7 +1461,7 @@ class NuovoWord:
             p.paragraph_format.space_after = self._pt(1 if fonte else 6)
             p.paragraph_format.keep_with_next = bool(fonte)
         if fonte:
-            self.para('Fonte: ' + fonte, 8, False, self.c.MUT, dopo=6)
+            self.para(_la_fonte(fonte), 8, False, self.c.MUT, dopo=6)
 
     def _pt(self, n):
         from docx.shared import Pt
@@ -1082,7 +1482,7 @@ class NuovoWord:
         if didascalia:
             self.para(didascalia, 8, False, self.c.MUT, dopo=1 if fonte else 8, allinea=A.CENTER, insieme=bool(fonte))
         if fonte:
-            self.para('Fonte: ' + fonte, 8, False, self.c.MUT, dopo=8, allinea=A.CENTER)
+            self.para(_la_fonte(fonte), 8, False, self.c.MUT, dopo=8, allinea=A.CENTER)
         return p
 
     def foto(self, voci, per_riga: int = 2):
@@ -1119,7 +1519,7 @@ class NuovoWord:
                 if fonte:
                     q = c.add_paragraph()
                     q.paragraph_format.space_after = Pt(0)
-                    self.scrivi(q, 'Fonte: ' + fonte, 7.5, False, self.c.MUT)
+                    self.scrivi(q, _la_fonte(fonte), 7.5, False, self.c.MUT)
             self._riga_ferma(t.rows[r])
         misure = []
         for k in range(per_riga):
@@ -1256,12 +1656,103 @@ class NuovoWord:
                 for lato in ('distT', 'distB', 'distL', 'distR'):
                     inline.set(lato, '0')
 
+    # L'ordine dei figli che lo schema di Word (ECMA-376) chiede dentro le proprietà: python-docx e i pezzi di questo script li
+    # aggiungono in coda, Word e LibreOffice li leggono lo stesso, ma un controllo dello schema boccia il file.
+    _ORDINE = {
+        'pPr': ('pStyle keepNext keepLines pageBreakBefore framePr widowControl numPr suppressLineNumbers pBdr shd tabs suppressAutoHyphens '
+                'kinsoku wordWrap overflowPunct topLinePunct autoSpaceDE autoSpaceDN bidi adjustRightInd snapToGrid spacing ind '
+                'contextualSpacing mirrorIndents suppressOverlap jc textDirection textAlignment textboxTightWrap outlineLvl divId cnfStyle '
+                'rPr sectPr pPrChange'),
+        'rPr': ('rStyle rFonts b bCs i iCs caps smallCaps strike dstrike outline shadow emboss imprint noProof snapToGrid vanish webHidden '
+                'color spacing w kern position sz szCs highlight u effect bdr shd fitText vertAlign rtl cs em lang eastAsianLayout '
+                'specVanish oMath rPrChange'),
+        'tblPr': ('tblStyle tblpPr tblOverlap bidiVisual tblStyleRowBandSize tblStyleColBandSize tblW jc tblCellSpacing tblInd tblBorders '
+                  'shd tblLayout tblCellMar tblLook tblCaption tblDescription tblPrChange'),
+        'tcPr': ('cnfStyle tcW gridSpan hMerge vMerge tcBorders shd noWrap tcMar textDirection tcFitText vAlign hideMark headers cellIns '
+                 'cellDel cellMerge tcPrChange'),
+        'tblBorders': 'top left start bottom right end insideH insideV',
+        'tcBorders': 'top left start bottom right end insideH insideV tl2br tr2bl',
+        'tblCellMar': 'top left start bottom right end',
+        'tcMar': 'top left start bottom right end',
+        'pBdr': 'top left bottom right between bar',
+    }
+
+    def _in_ordine(self):
+        """Rimette nell'ordine dello schema i figli delle proprietà di paragrafi, testi, tabelle e celle, nel corpo, nelle testate e nei
+        piè; di due proprietà uguali nello stesso posto resta l'ultima scritta. Il contenuto e l'aspetto non cambiano."""
+        W = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
+        radici = [self.doc.element]
+        for sezione in self.doc.sections:
+            for parte in (sezione.header, sezione.first_page_header, sezione.even_page_header,
+                          sezione.footer, sezione.first_page_footer, sezione.even_page_footer):
+                if not parte.is_linked_to_previous:
+                    radici.append(parte._element)
+        for radice in radici:
+            for nome, ordine in self._ORDINE.items():
+                posto = {W + n: k for k, n in enumerate(ordine.split())}
+                for e in list(radice.iter(W + nome)):
+                    figli = list(e)
+                    ultimo = {f.tag: f for f in figli}
+                    tenuti = [f for f in figli if f.tag not in posto or ultimo[f.tag] is f]
+                    ordinati = sorted(tenuti, key=lambda f: posto.get(f.tag, len(posto)))
+                    if ordinati != figli:
+                        for f in figli:
+                            e.remove(f)
+                        e.extend(ordinati)
+        zoom = self.doc.settings.element.find(W + 'zoom')
+        if zoom is not None and zoom.get(W + 'percent') is None:
+            zoom.set(W + 'percent', '100')
+
+    def _scrivi_il_pie(self):
+        """Il piè di ogni pagina, anche della prima: a sinistra chi emette il documento (il nome in grassetto, sotto le altre righe), a
+        destra sulla prima riga la riga del piano e la pagina «N / M», coi campi che Word e LibreOffice calcolano da sé."""
+        from docx.enum.text import WD_TAB_ALIGNMENT
+        from docx.shared import Pt
+        azienda, riga = _piede(self.m)
+        for sezione in self.doc.sections:
+            for pie in (sezione.footer, sezione.first_page_footer):
+                pie.is_linked_to_previous = False
+                for vecchio in list(pie.paragraphs)[1:]:
+                    vecchio._p.getparent().remove(vecchio._p)
+                p = pie.paragraphs[0]
+                for figlio in list(p._p):
+                    if figlio.tag != self._q('w:pPr'):
+                        p._p.remove(figlio)
+                # lo stile «Normale», non «Piè di pagina»: quello porta una tabulazione al centro, e la riga a destra si fermerebbe lì
+                p.style = self.doc.styles['Normal']
+                p.paragraph_format.space_before = p.paragraph_format.space_after = Pt(0)
+                p.paragraph_format.line_spacing = 1
+                p.paragraph_format.tab_stops.add_tab_stop(sezione.page_width - sezione.left_margin - sezione.right_margin, WD_TAB_ALIGNMENT.RIGHT)
+                if azienda:
+                    self.scrivi(p, azienda[0], PIEDE_CORPO_NOME, True, PIEDE_NOME)
+                self.scrivi(p, '\t' + (riga + PIEDE_SEPARATORE if riga else ''), PIEDE_CORPO, False, PIEDE_TESTO)
+                for campo in ('PAGE', None, 'NUMPAGES'):
+                    if campo is None:
+                        self.scrivi(p, ' / ', PIEDE_CORPO, False, PIEDE_TESTO)
+                        continue
+                    for tipo in ('begin', None, 'separate', 'numero', 'end'):
+                        r = self.scrivi(p, '1' if tipo == 'numero' else '', PIEDE_CORPO, False, PIEDE_TESTO)
+                        if tipo is None:
+                            t = self._el('w:instrText')
+                            t.text = f' {campo} '
+                            t.set('{http://www.w3.org/XML/1998/namespace}space', 'preserve')
+                            r._r.append(t)
+                        elif tipo != 'numero':
+                            r._r.append(self._el('w:fldChar', w_fldCharType=tipo))
+                for altra in azienda[1:]:
+                    q = pie.add_paragraph(style=self.doc.styles['Normal'])
+                    q.paragraph_format.space_before = q.paragraph_format.space_after = Pt(0)
+                    q.paragraph_format.line_spacing = 1
+                    self.scrivi(q, altra, PIEDE_CORPO, False, PIEDE_TESTO)
+
     def salva(self, percorso: str):
         self._scrivi_l_indice()
         self._immagini_a_filo()
+        self._scrivi_il_pie()
         if self.m.emittente == 'anonimo':
             self.doc.core_properties.author = ''
             self.doc.core_properties.last_modified_by = ''
+        self._in_ordine()
         self.doc.save(percorso)
         if self.__dict__.get('_numeri_indice'):
             pagine = self._pagine_dell_indice(percorso)
@@ -1272,7 +1763,18 @@ class NuovoWord:
                 # senza LibreOffice i numeri restano da calcolare: Word li calcola all'apertura, chiedendo di aggiornare i campi
                 impostazioni = self.doc.settings.element
                 if impostazioni.find(self._q('w:updateFields')) is None:
-                    impostazioni.append(self._el('w:updateFields', w_val='true'))
+                    # al suo posto nello schema: prima delle impostazioni che lo seguono, non in fondo
+                    dopo = {self._q('w:' + n) for n in ('hdrShapeDefaults', 'footnotePr', 'endnotePr', 'compat', 'docVars', 'rsids',
+                                                        'attachedSchema', 'themeFontLang', 'clrSchemeMapping', 'doNotIncludeSubdocsInStats',
+                                                        'doNotAutoCompressPictures', 'forceUpgrade', 'captions', 'readModeInkLockDown',
+                                                        'smartTagType', 'schemaLibrary', 'shapeDefaults', 'doNotEmbedSmartTags',
+                                                        'decimalSymbol', 'listSeparator')}
+                    campo = self._el('w:updateFields', w_val='true')
+                    seguente = next((f for f in impostazioni if f.tag in dopo or not f.tag.startswith(self._q('w:x')[:-1])), None)
+                    if seguente is not None:
+                        seguente.addprevious(campo)
+                    else:
+                        impostazioni.append(campo)
             self.doc.save(percorso)
         _scrivi_proprieta(percorso, _proprieta(self.m), self.m.emittente == 'anonimo')
         return percorso
@@ -1641,8 +2143,10 @@ class NuovoExcel:
         scrivi_i_ruoli(self.wb)
         per_excel(self.wb)
         margine_a_destra(self.wb)
+        scrivi_il_pie(self.wb, self.m)
         self.wb.save(percorso)
         _scrivi_proprieta(percorso, _proprieta(self.m), self.m.emittente == 'anonimo')
+        ricalcola_o_avvisa(percorso)   # il risultato accanto a ogni formula: senza, le anteprime mostrano le celle vuote, e lo dice
         return percorso
 
 
@@ -1936,19 +2440,21 @@ class Foglio:
         self.r = ultima + 1
         return da
 
-    def totale(self, etichetta: str, valore, forte: bool = True, formato: str | None = None):
+    def totale(self, etichetta: str, valore, forte: bool = True, formato: str | None = None, colonna: int | None = None):
         """Una riga di totale: l'etichetta a destra prima dell'ultima colonna, il valore nell'ultima; forte: sulla fascia chiara. Non
-        finisce da sola in cima a una pagina: sta con la riga sopra."""
+        finisce da sola in cima a una pagina: sta con la riga sopra. `colonna` (da 1, come in `capitolo`): la colonna del valore, quando
+        dopo l'importo ci sono altre colonne (Provenienza, Stato della riga); l'etichetta sta alla sua sinistra."""
         from openpyxl.styles import Alignment
         tieni_con_la_successiva(self.ws, self.r - 1)
         self._chiudi_il_capitolo()
         self._capitolo = None
-        if self.n > 2:
-            self.ws.merge_cells(start_row=self.r, start_column=1, end_row=self.r, end_column=self.n - 1)
+        n = colonna or self.n
+        if n > 2:
+            self.ws.merge_cells(start_row=self.r, start_column=1, end_row=self.r, end_column=n - 1)
         e = self.ws.cell(self.r, 1, etichetta)
         e.font = self.font(9, False, self.c.INK2 if forte else self.c.INK)
         e.alignment = Alignment(vertical='center', horizontal='right')
-        v = self.ws.cell(self.r, self.n, valore)
+        v = self.ws.cell(self.r, n, valore)
         v.font = self.font(9, False, self.c.INK2 if forte else self.c.INK)
         v.alignment = Alignment(vertical='center', horizontal='right', indent=1)
         v.number_format = formato or self.EURO
@@ -2058,21 +2564,26 @@ class Foglio:
         stato_col_puntino(self.ws.cell(r, col), testo, self.corpo(9), self.c.INK, colore)
         return self.ws.cell(r, col)
 
-    def riquadro(self, etichetta: str, valore, formato: str | None = None):
-        """Il totale finale nel riquadro: fondo chiaro del marchio, scritta scura, sulle ultime tre colonne (l'etichetta su due)."""
+    def riquadro(self, etichetta: str, valore, formato: str | None = None, colonna: int | None = None):
+        """Il totale finale nel riquadro: fondo chiaro del marchio, scritta scura, sulle ultime tre colonne (l'etichetta su due). `colonna` (da 1, come
+        in `capitolo` e `totale`): la colonna della cifra, quando dopo l'importo ci sono altre colonne; il riquadro finisce lì."""
         from openpyxl.styles import Alignment
+        if ruolo_della_riga(self.ws, self.r - 1) == 'totale' and str(self.ws.cell(self.r - 1, 1).value or '').strip() == str(etichetta).strip():
+            raise ValueError(f'«{etichetta}» è già scritto nella riga sopra con `totale`: il totale finale va una volta sola, nel riquadro. '
+                             'Togli `totale` e dai al riquadro la sua formula')
         tieni_con_la_successiva(self.ws, self.r - 1)
         self._chiudi_il_capitolo()
         self._capitolo = None
-        da = max(1, self.n - 2)
-        for col in range(da, self.n + 1):
+        n = colonna or self.n
+        da = max(1, n - 2)
+        for col in range(da, n + 1):
             self.ws.cell(self.r, col).fill = self.fondo(self.c.TOT)
-        if self.n - 1 > da:
-            self.ws.merge_cells(start_row=self.r, start_column=da, end_row=self.r, end_column=self.n - 1)
+        if n - 1 > da:
+            self.ws.merge_cells(start_row=self.r, start_column=da, end_row=self.r, end_column=n - 1)
         e = self.ws.cell(self.r, da, etichetta)
         e.font = self.font(9.5, False, self.c.TOT_T)
         e.alignment = Alignment(horizontal='left', vertical='center', indent=1, wrap_text=True)
-        v = self.ws.cell(self.r, self.n, valore)
+        v = self.ws.cell(self.r, n, valore)
         v.font = self.font(10.5, True, self.c.TOT_T)
         v.alignment = Alignment(vertical='center', horizontal='right', indent=1)
         v.number_format = formato or self.EURO
@@ -2208,6 +2719,12 @@ class Cronoprogramma:
         self.settimana = settimana
         self.inizio = inizio
         self.festivi = festivi
+        if festivi:
+            # Una festività scritta come testo («da definire») Excel non la conta e le date del calcolo escono sbagliate senza un errore.
+            storte = [g for g in festivi[1] if not isinstance(g, datetime.date)]
+            if storte:
+                raise ValueError(f'festivi: ogni festività è una data, non {storte[0]!r}. Una chiusura senza data non entra '
+                                 "nell'intervallo delle festività: resta fuori dal calcolo e va detta all'utente come dato da completare")
         self.chiuso = False
         giorni = max(1, math.ceil(giorni_lavorativi))
         # ── i periodi: settimane fino a 15, poi mesi (con la data) o gruppi di 4 settimane (senza) ──
@@ -2278,6 +2795,35 @@ class Cronoprogramma:
         testo = ws.cell(3, 1).value
         righe = righe_del_testo(testo, f.larghezza_di(1, self.S0 - 1), f.corpo(8.5), False, 7)
         ws.row_dimensions[3].height = round(righe * interlinea(f.corpo(8.5)) + 14, 1)
+
+    def _festivi_solo_date(self):
+        """Le celle dell'intervallo delle festività, nel foglio delle durate: ognuna è una data o è vuota. Un testo lì dentro («da
+        definire») rompe WORKDAY e NETWORKDAYS in Excel e in LibreOffice, e il file esce con le date sbagliate o in errore."""
+        import datetime
+        from openpyxl.utils import range_boundaries
+        if not self.festivi:
+            return
+        foglio, _, celle = str(self.festivi[0]).rpartition('!')
+        foglio = foglio.strip("'").replace("''", "'")
+        wb = self.ws.parent
+        if not foglio or foglio not in wb.sheetnames:
+            return
+        try:
+            c0, r0, c1, r1 = range_boundaries(celle.replace('$', ''))
+        except ValueError:
+            return
+        for riga in wb[foglio].iter_rows(min_row=r0, max_row=r1, min_col=c0, max_col=c1):
+            for c in riga:
+                v = c.value
+                if v is None or isinstance(v, datetime.date):
+                    continue
+                if isinstance(v, str) and v.startswith('='):
+                    raise ValueError(f"festivi: la cella {c.coordinate} del foglio «{foglio}» contiene una formula ({v}). Nell'intervallo "
+                                     'delle festività ogni data si scrive come data (le nazionali le dà `festivita_nazionali`): il '
+                                     'risultato di una formula qui non si può controllare prima di salvare')
+                raise ValueError(f"festivi: la cella {c.coordinate} del foglio «{foglio}» contiene {v!r}, non una data. L'intervallo delle "
+                                 'festività tiene solo date: una chiusura ancora da definire si scrive fuori da quell\'intervallo e si dice '
+                                 "all'utente")
 
     # le formule del tempo: WORKDAY e NETWORKDAYS con sabato e domenica liberi, le versioni .INTL con la sola domenica
     # Le festività e le chiusure dell'impresa, se ci sono, vengono dall'intervallo del foglio delle durate.
@@ -2389,6 +2935,7 @@ class Cronoprogramma:
         f._capitolo = None
         if not self.voci:
             raise ValueError('il cronoprogramma non ha lavorazioni')
+        self._festivi_solo_date()
         prima, ultima = self.voci[0], self.voci[-1]
         definire = lambda rif: f'COUNTIF({rif},"da definire")'
         for rc, righe in self._capitoli:
@@ -3202,10 +3749,14 @@ def per_excel(wb):
             _scrivi_il_nome(ws, f'{NOME_IN_STAMPA}{decimi}', righe)
 
 
+ARIA_FRA_TESTI = 10 * 4   # l'aria minima, in quarti di pixel, fra un testo centrato e il bordo della sua colonna quando la colonna prima ha un testo
+
+
 def controlla(percorso: str, sistema: bool = False) -> list[dict]:
     """Ogni cella con testo dei fogli visibili: il testo a capo che non sta nell'altezza della riga (tagliato in stampa e in Excel), il
     testo senza a capo che esce dalla cella su una cella piena, la parola più larga della sua colonna (si spezzerebbe a metà). Con
-    `sistema` alza le righe basse e salva; il resto (colonna stretta, a capo mancante) lo decide chi scrive il file."""
+    `sistema` alza le righe basse e salva; il resto (colonna stretta, a capo mancante) lo decide chi scrive il file. In più, in ogni
+    foglio, le formule senza un risultato scritto nel file (vuote nelle anteprime) e quelle che danno un errore."""
     from openpyxl import load_workbook
     from openpyxl.utils import get_column_letter
     wb = load_workbook(percorso, rich_text=True)   # con --sistema il file si risalva: i puntini colorati degli stati restano
@@ -3232,6 +3783,15 @@ def controlla(percorso: str, sistema: bool = False) -> list[dict]:
                 grassetto = bool(c.font.b)
                 rientro = (c.alignment.indent or 0) * 10   # un livello di rientro: 10 px, misurato su LibreOffice (righe_del_testo)
                 utile_px = (larghezza * 0.995 * 7.37 - 1.8 - rientro) * 4
+                if (c.alignment.horizontal == 'center' and not m and c.column > 1 and (utile_px - _lunghezza(c.value, corpo, grassetto)) / 2 < ARIA_FRA_TESTI
+                      and _lunghezza(c.value, corpo, grassetto) <= utile_px and isinstance(ws.cell(c.row, c.column - 1).value, str)
+                      and ws.cell(c.row, c.column - 1).alignment.horizontal in (None, 'left', 'general')
+                      and not ws.cell(c.row, c.column - 1).value.startswith('=')):
+                    # Sta nella cella, ma arriva quasi al bordo: col testo della colonna prima, allineato a sinistra, in stampa si legge una
+                    # frase sola («Quantità e prezzo dati a corpo»).
+                    problemi.append({'foglio': ws.title, 'cella': c.coordinate, 'tipo': 'testo attaccato alla colonna prima', 'testo': c.value[:60],
+                                     'rimedio': 'allarga la colonna di almeno %s: in stampa il testo si legge di seguito a quello della colonna prima'
+                                                % (math.ceil((2 * ARIA_FRA_TESTI - (utile_px - _lunghezza(c.value, corpo, grassetto))) / 4 / 7.37 * 10) / 10)})
                 if c.alignment.wrap_text:
                     for parola in c.value.split():
                         if _lunghezza(parola, corpo, grassetto) > utile_px:
@@ -3269,7 +3829,13 @@ def controlla(percorso: str, sistema: bool = False) -> list[dict]:
     if sistema:
         per_excel(wb)
         wb.save(percorso)
-    return problemi
+        rimetti_il_pie(percorso)   # openpyxl ha riscritto il piè a modo suo: torna byte per byte quello di `scrivi_il_pie`
+        ricalcola(percorso)   # openpyxl ha risalvato le formule senza valore; se non riesce lo dice l'elenco qui sotto
+    for nome in piedi_cambiati(percorso):
+        problemi.append({'foglio': nome, 'tipo': 'piè di pagina cambiato',
+                         'rimedio': 'il file è stato risalvato con openpyxl e il piè (chi emette, pagina) non è più quello scritto da stile: '
+                                    '`stile.py controlla <file> --sistema` lo rimette'})
+    return problemi + formule_senza_valore(percorso)
 
 
 # ── riga di comando ─────────────────────────────────────────────────────────
@@ -3528,8 +4094,20 @@ def _prova(cartella: str):
 if __name__ == '__main__':
     if len(sys.argv) >= 3 and sys.argv[1] == 'controlla':
         esito = controlla(sys.argv[2], sistema='--sistema' in sys.argv)
-        print(json.dumps(esito, ensure_ascii=False, indent=1) if esito else 'Nessun testo tagliato.')
+        print(json.dumps(esito, ensure_ascii=False, indent=1) if esito else 'Nessun testo tagliato, ogni formula ha il suo valore.')
         sys.exit(1 if any(p['tipo'] != 'testo tagliato in altezza' or '--sistema' not in sys.argv for p in esito) else 0)
+    elif len(sys.argv) >= 3 and sys.argv[1] == 'pdf':
+        fatto = in_pdf(sys.argv[2], True if '--pdfa' in sys.argv else None)
+        print(fatto or 'PDF non fatto: LibreOffice non c\'è o non ha convertito il file.')
+        note = note_di_lavoro(sys.argv[2]) if fatto else []
+        aperte = [n for n in note if not n.startswith('Fonte:')]
+        if note:
+            print(f'\nNel PDF non compaiono le {len(note)} note di lavoro del Word (i commenti): {len(note) - len(aperte)} fonti e '
+                  f'{len(aperte)} punti aperti. Chi legge solo il PDF vede come deciso ciò che è ancora da confermare o da completare: '
+                  "dillo all'utente nella consegna ed elenca i punti aperti.")
+            for n in aperte:
+                print(' - ' + n)
+        sys.exit(0 if fatto else 1)
     elif len(sys.argv) >= 3 and sys.argv[1] == 'prova':
         _prova(sys.argv[2])
     else:

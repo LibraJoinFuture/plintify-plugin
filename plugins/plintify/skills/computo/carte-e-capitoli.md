@@ -4,15 +4,17 @@ Prima di scrivere una lavorazione ti fai un'idea dell'opera e prepari il lavoro 
 
 ## Passo 1: la mappa delle carte
 
-Elenchi tutti i file che l'utente ti ha dato, anche quelli nelle sottocartelle, e per un PDF quante pagine ha. Poi, anche con poche carte, leggi per primi il capitolato e le regole della commessa, e scrivi la mappa nel suo file di lavoro (per esempio `lavoro/mappa.md`).
+Elenchi tutti i file che l'utente ti ha dato, anche quelli nelle sottocartelle, e per un PDF quante pagine ha; con Plintify collegato, anche i documenti del progetto nella Biblioteca (skill «dati-dello-studio»). Poi, anche con poche carte, leggi per primi il capitolato e le regole della commessa, e scrivi la mappa nel suo file di lavoro (per esempio `lavoro/mappa.md`).
 
 **In testa, «Regole della commessa»**: come si misura ogni lavorazione del lavoro richiesto, che cosa è compreso e ogni altra regola che la commessa fissa, ciascuna con la carta e la pagina; quale carta prevale, se la commessa lo dichiara, altrimenti «non dichiarata». Se capitolato e regole non ci sono, lo scrivi. Un capitolato lungo lo leggi a pezzi cercando, e scrivi le regole che servono al lavoro richiesto. Si ipotizza solo ciò che le regole non dicono.
 
 **Subito dopo, l'inventario**: per ogni carta che cos'è, che cosa contiene, le pagine utili; per un disegno quali tavole e quali viste (piante, sezioni, prospetti, particolari), la scala di ogni vista, la legenda e il cartiglio; la revisione e la data lette dal cartiglio o dall'elenco degli elaborati; se vale o è superata e la regola con cui lo hai detto. Vale la carta che l'elenco degli elaborati indica; senza elenco, la revisione o la data dichiarata più alta; se nessuna decide lo scrivi, «versione non stabilita», e la carta non è superata. L'inventario non toglie carte: le superate sono segnate e restano apribili. Dopo l'inventario scrivi l'elenco delle carte superate, ognuna con la carta che la supera e il perché (se non ce ne sono, lo scrivi), e i file che sono lo stesso disegno in forme diverse (il DWG, la sua stampa, il PDF della tavola): si misura una volta sola, e ciò che non trovi in una forma può stare nell'altra.
 
+**Le carte che arrivano dopo.** Una carta che l'utente ti dà a lavoro iniziato (in risposta a una domanda o di sua iniziativa), o che trovi dopo nella Biblioteca, entra nella mappa prima che tu la usi, come le altre: che cos'è, le viste, la revisione, se vale o è superata, e se supera una carta che già usavi. Poi riprendi i capitoli già scritti che la carta tocca: un dato che prima mancava, un'ipotesi che ora ha la sua carta, una misura da rifare sulla carta che vale. Ciò che cambia lo correggi sul punto, con la carta nuova come fonte; ciò che la carta non tocca resta com'è.
+
 **L'elenco delle voci del progetto**, se le carte lo hanno (l'elenco prezzi, il computo o la stima del progettista), lo scrivi in un file di lavoro a parte, con i codici e le descrizioni intere: è l'ossatura del computo (vedi `quantita.md` e `consegna.md`).
 
-Per i documenti scritti cerchi a parole nel loro testo con il codice, come faresti con grep, su tutti i documenti insieme, e leggi le pagine che rispondono. Le pagine senza testo e i disegni li guardi come immagine.
+Per i documenti scritti cerchi a parole nel loro testo con il codice, come faresti con grep, su tutti i documenti insieme, e leggi le pagine che rispondono; per quelli in Plintify, con `cerca_nei_documenti` e `cerca_nel_documento`. Le pagine senza testo e i disegni li guardi come immagine; di un documento che sta solo in Plintify chiedi il file all'utente (gli strumenti di Plintify danno il testo, non l'immagine della pagina).
 
 ## Passo 2: i capitoli
 

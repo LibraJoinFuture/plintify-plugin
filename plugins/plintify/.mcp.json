@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "plintify": {
+      "type": "http",
+      "url": "https://app.plintify.com/api/mcp"
+    }
+  }
+}

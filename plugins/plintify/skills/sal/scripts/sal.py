@@ -1608,9 +1608,12 @@ def main(argv=None):
         cartella, nome = os.path.split(os.path.abspath(uscita))
         prova = os.path.join(cartella, '.%s.in-prova.xlsx' % nome)
         pronto_per_salvare(libro)
+        del_marchio = stile.Marchio.dalle_carte()
+        stile.scrivi_il_pie(libro, del_marchio if emittente == 'azienda' else del_marchio.senza_logo())
         libro.save(prova)
         # Chi emette il file lo dice il file (proprietà PlintifyEmittente): l'applicazione all'uscita mette o no i dati dell'azienda.
         stile._scrivi_proprieta(prova, {'PlintifyEmittente': emittente, 'PlintifyPdfA': 'false'}, False)
+        stile.ricalcola_o_avvisa(prova, nome)   # e lo dice col nome del file consegnato se non riesce; il risultato accanto a ogni formula: senza, le anteprime mostrano le celle vuote
         prove.append(prova)
     try:
         problemi, celle = controlla(dati, prove[0], prove[1] if len(prove) > 1 else None)

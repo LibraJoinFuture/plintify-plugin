@@ -15,18 +15,21 @@ Il mestiere della documentazione edile italiana, scritto come skill che Claude u
 | `chiusura-cantiere` | Lista dei documenti e degli adempimenti per chiudere il cantiere. |
 | `xpwe` | Lettura e scrittura dei computi di PriMus in formato XPWE. |
 | `stile` | La veste dei documenti Word ed Excel e chi li emette. |
+| `dati-dello-studio` | Con Plintify collegato a Claude: i documenti dei progetti e i prezzari e il listino dello studio, letti da Plintify con la loro fonte. |
 
 ## Installazione
 
 In Claude Code: `/plugin install plintify --marketplace LibraJoinFuture/plintify-plugin`. In claude.ai: Personalizza → Plugin → Aggiungi → Carica plugin, con lo zip della cartella del plugin.
 
+Il plugin porta anche il connettore di Plintify (`https://app.plintify.com/api/mcp`): se hai un account Plintify, lo colleghi con il tuo accesso e un consenso, e Claude legge i progetti, i documenti della Biblioteca, i prezzari e il listino del tuo studio. Le skill funzionano anche senza collegarlo, con i file che carichi nella conversazione.
+
 ## Che cosa serve
 
-Le skill usano l'esecuzione del codice di Claude: va attivata nelle impostazioni. Gli script sono in Python.
+Le skill usano l'esecuzione del codice di Claude: va attivata nelle impostazioni. Gli script sono in Python. Il connettore chiede un account Plintify.
 
 ## Dati
 
-Gli script girano nell'ambiente di esecuzione del codice di Claude, sui file della tua conversazione: scrivono Word, Excel e PDF con le librerie Python e con LibreOffice, se c'è. Non si collegano a internet, non scaricano niente e non mandano dati a Plintify né ad altri. Quando una skill chiede di cercare una norma sul web, la ricerca la fa Claude con i suoi strumenti, come in ogni altra conversazione.
+Gli script girano nell'ambiente di esecuzione del codice di Claude, sui file della tua conversazione: scrivono Word, Excel e PDF con le librerie Python e con LibreOffice, se c'è. Non si collegano a internet, non scaricano niente e non mandano dati a Plintify né ad altri. Quando una skill chiede di cercare una norma sul web, la ricerca la fa Claude con i suoi strumenti, come in ogni altra conversazione. Se colleghi Plintify a Claude, Claude legge i dati del tuo studio con gli strumenti di Plintify, dopo il tuo consenso; gli script restano come sopra.
 
 Che cosa eseguono, per intero: gli script Python in `skills/*/scripts/` (sorgente leggibile, nessun pacchetto da installare); da `stile.py`, LibreOffice senza interfaccia (`soffice --headless`), con un profilo temporaneo nella cartella di lavoro (`-env:UserInstallation`, un'opzione di LibreOffice, non una variabile d'ambiente), per ricalcolare le formule e fare il PDF, e `pdftotext` per rileggere il PDF prodotto; per misurare i testi, `stile.py` legge i file dei caratteri dalle cartelle dei font del sistema. Non leggono variabili d'ambiente, chiavi o credenziali. Gli indirizzi come `http://schemas.openxmlformats.org/...` nel codice sono i nomi degli schemi XML di Word ed Excel, scritti dentro i file: nessuno script li contatta.
 

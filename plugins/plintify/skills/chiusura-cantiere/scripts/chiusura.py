@@ -267,8 +267,10 @@ def scrivi(lista, uscita, marchio=None):
     stile.scrivi_le_righe_da_tenere(wb)
     stile.scrivi_i_ruoli(wb)
     stile.per_excel(wb)   # Excel va a capo prima di LibreOffice: il file tiene l'altezza più alta, il PDF torna a quella di LibreOffice
+    stile.scrivi_il_pie(wb, v.m)
     wb.save(uscita)
     stile._scrivi_proprieta(uscita, stile._proprieta(v.m), v.m.emittente == 'anonimo')
+    stile.ricalcola_o_avvisa(uscita)   # e lo dice se non riesce; il risultato accanto a ogni formula: senza, le anteprime mostrano le celle vuote
     return uscita
 
 

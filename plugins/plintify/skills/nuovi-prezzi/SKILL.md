@@ -23,14 +23,17 @@ parola per parola, con fonte e data, sono in `norme.md`.
 
 È il costo della risorsa alla data dell'offerta, senza spese generali, utile e IVA. Lo prendi dalla fonte più alta fra quelle che
 ci sono, nell'ordine dell'art. 31 c. 2 lett. a: il prezzario dell'edizione dell'offerta, scelto con l'utente all'inizio, poi il
-listino, poi il preventivo. La cifra dell'utente vale sempre come prezzo della fonte; la sua data segue la regola qui sotto. La
+listino, poi il preventivo. Se Plintify è collegato a Claude, prezzari regionali, listino dello studio e carte del contratto
+possono venire da lì: come si leggono e si citano lo dice la skill «dati-dello-studio», da leggere intera prima di usarli. La cifra dell'utente vale sempre come prezzo della fonte; la sua data segue la regola qui sotto. La
 fonte la leggi intera, come un computista, con la sua data e ciò che comprende. Se dà altro (un'altra data, nessuna data, spese
 generali e utile compresi) e la fonte dice come riportarlo, scrivi il riporto dalla fonte. Altrimenti il riporto è null, il prezzo
 resta «da definire» e va nella domanda di fine lavoro: lo chiedi all'utente con una domanda, con le opzioni «usalo così alla
 data dell'offerta», «riportalo con un fattore che mi dai» e «lascia da definire». La cifra che l'utente detta è il prezzo, non la
 scelta sulla data, anche quando nomina l'offerta e la sua data; se cita un preventivo o un'altra carta, la sua data è quella della
 carta. Il riporto dall'utente lo scrivi solo con la sua risposta a quella domanda, o con un suo messaggio che dice cosa fare di quel
-prezzo senza data o con un'altra data.
+prezzo senza data o con un'altra data. Una fonte che arriva a lavoro iniziato (il prezzario dell'edizione dell'offerta, un listino,
+un preventivo) la leggi intera e riprendi gli elementi che prezza: se sta più in alto nell'ordine qui sopra della fonte che hai
+usato, vale lei, e lo dici; il resto resta com'era.
 
 ## Lo script
 
@@ -73,6 +76,9 @@ python3 scripts/nuovi_prezzi.py controlla <uscita.xlsx>
   ricalcoli il file come dice la skill xlsx e lanci `controlla` sul file ricalcolato: dice se ci sono celle d'errore e se ogni
   formula ha il valore rifatto con Decimal. Se qualcosa non torna correggi il JSON e riscrivi; lo stesso per cambiare un
   elemento in una versione nuova.
+- Prima di consegnare, il controllo delle regole: rileggi le regole di questa skill, una per una, e scrivi in un file di lavoro se
+  le hai rispettate, controllando sul file e sul JSON, non sul ricordo della conversazione. Ciò che non hai rispettato lo
+  fai adesso; ciò che non puoi fare lo scrivi nel messaggio di consegna, con il perché e che cosa cambia, senza che l'utente lo chieda.
 - La grafica la scrive lo script, con la skill «stile» (colori, logo e riga «Generato con Plintify»): non la cambi tu. Chi prepara il file lo scrivi in `prepara` {chi, fonte},
   con la risposta alla domanda di `chi-emette.md` della skill «stile» («Lo firmi tu come direttore dei lavori o lo prepari per lui?») o la carta che lo dice,
   come nel SAL: `"impresa"` (anche senza la chiave) esce senza il logo dell'impresa, con in testa «Bozza predisposta dall'impresa per

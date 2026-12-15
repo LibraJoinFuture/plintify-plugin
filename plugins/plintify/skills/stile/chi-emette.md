@@ -35,11 +35,12 @@ Un file dell'utente resta com'è: cambi solo quello che chiede (una voce, una ri
 
 - Il disciplinare vince sul nostro stile: facciate massime, carattere, interlinea, margini, formato. Testata e piè contano nelle facciate.
 - Niente importi, ribassi o altri elementi dell'offerta economica nell'offerta tecnica: portano all'esclusione. La riduzione dei tempi solo se il disciplinare la mette fra i criteri della busta tecnica.
-- I documenti di gara si scrivono con `m.per_la_gara()`: al posto della riga per la firma a mano «Documento firmato digitalmente ai sensi del D.Lgs. 82/2005», e il PDF va in PDF/A.
+- I documenti di gara si scrivono con `m.per_la_gara()`: al posto della riga per la firma a mano «Documento firmato digitalmente ai sensi del D.Lgs. 82/2005», e il PDF va in PDF/A: lo fa `python3 scripts/stile.py pdf <file>`, che per un documento di gara esce da sé in PDF/A-2b (per un altro documento, `--pdfa`).
 - Concorso di progettazione anonimo: `m.anonimo()`. Niente logo, dati, «Generato con Plintify» né nomi, nemmeno nel nome del file e nel testo: qualsiasi segno di riconoscimento esclude.
 
 ## Come
 
 - Word ed Excel scritti da zero: con questa skill, che mette il logo in testa alla prima pagina.
 - Il carattere è sempre Arial; i colori sono quelli del marchio, mai altri.
+- Il piè di pagina lo scrive `salva`, in ogni Word e in ogni foglio di Excel: a destra «Generato con Plintify» e la pagina «N / M», a sinistra chi emette il documento. I suoi dati li dai tu al marchio, `Marchio(azienda=[nome, 'sede  ·  P.IVA …', 'REA …  ·  Capitale sociale …'])`, solo quelli che l'utente o le sue carte dicono: il nome, poi sede e partita IVA su una riga, poi REA e capitale sociale se li ha dati. Senza dati il piè porta solo la riga e la pagina: non li inventi e non li chiedi apposta. Con `senza_logo` i dati dell'azienda non escono; con `anonimo` resta solo la pagina.
 - Presentazione, quando il logo va: il logo sulla prima diapositiva, i colori del marchio e Arial nel tema.

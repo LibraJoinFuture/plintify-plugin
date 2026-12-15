@@ -590,8 +590,10 @@ def scrivi(analisi, uscita, marchio=None):
     stile.scrivi_i_ruoli(wb)   # i ruoli delle righe e le celle bloccate, per l'editor
     stile.per_excel(wb)   # Excel va a capo prima di LibreOffice: il file tiene l'altezza più alta, il PDF torna a quella di LibreOffice
     stile.margine_a_destra(wb)   # LibreOffice stampa il rientro a destra solo nel formato del numero
+    stile.scrivi_il_pie(wb, v.m)
     wb.save(uscita)
     stile._scrivi_proprieta(uscita, {'PlintifyEmittente': v.m.emittente, 'PlintifyPdfA': 'false'}, False)
+    stile.ricalcola_o_avvisa(uscita)   # e lo dice se non riesce; il risultato accanto a ogni formula: senza, le anteprime mostrano le celle vuote
 
 
 def _scrivi_analisi(v, ws, np, analisi, riga_di):
