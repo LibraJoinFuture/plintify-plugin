@@ -1,7 +1,7 @@
 {
   "name": "plintify",
   "displayName": "Plintify",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "description": "Il mestiere della documentazione edile italiana per Claude: computo metrico dalle carte del progetto, capitolato, POS, SAL, verbale dei nuovi prezzi, cronoprogramma, chiusura del cantiere e computi PriMus in XPWE, con la veste dei documenti di chi li emette.",
   "author": {
     "name": "LibraJF",
@@ -9,6 +9,10 @@
   },
   "homepage": "https://plintify.com",
   "privacyPolicyUrl": "https://plintify.com/privacy",
+  "repository": "https://github.com/LibraJoinFuture/plintify-plugin",
+  "documentationUrl": "https://plintify.com/claude/skill",
+  "supportUrl": "https://plintify.com/claude/skill",
+  "termsOfServiceUrl": "https://plintify.com/termini",
   "icon": "./.claude-plugin/icon.png",
   "keywords": [
     "edilizia",
