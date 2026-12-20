@@ -8,7 +8,7 @@
   restano in stampa.
 - I risultati in grassetto, il totale finale nel riquadro (acconto da corrispondere, importo del certificato, quanto si versa).
 - Firme vuote con la riga e il ruolo staccato sotto. Nessun testo tagliato: ogni riga si alza quanto serve, misurata col carattere.
-- Il piè di pagina lo mette l'applicazione all'uscita; la riga del piano sta anche in una cella in fondo al primo foglio.
+- Il piè di pagina lo scrive sal.py con la skill «stile»; la riga «Generato con Plintify» sta solo lì, mai in una cella.
 """
 from __future__ import annotations
 
@@ -217,8 +217,6 @@ class Veste:
                 fo.ws.page_setup.orientation = 'landscape'
             self._righe(fo)
             self._stampa(fo)
-        if self.m.riga:
-            self._riga_del_piano(self.fogli[0])
 
     def _lavoro(self, fo):
         """La fonte nel file: colonna larga, piccola e grigia, staccata dai numeri; fuori dall'area di stampa."""
@@ -503,14 +501,3 @@ class Veste:
         ws.sheet_properties.pageSetUpPr.fitToPage = True
         stile.margini(ws)
         ws.print_options.horizontalCentered = True
-
-    def _riga_del_piano(self, fo):
-        """La riga del piano in fondo al primo foglio, piccola e grigia: l'utente la può cancellare. In stampa la porta il piè."""
-        r = fo.ws.max_row + 2
-        stile.segna_il_ruolo(fo.ws, r - 1, 'aria')
-        c = fo.ws.cell(r, 1, self.m.riga)
-        c.font = self.font(7.5, False, self.FAINT)
-        c.alignment = Alignment(vertical='bottom', horizontal='left', indent=1)
-        fo.ws.row_dimensions[r].height = round(30 * GRANDE, 1)
-        stile.fuori_dalla_stampa(fo.ws, r)
-        stile.segna_il_ruolo(fo.ws, r, 'piano')

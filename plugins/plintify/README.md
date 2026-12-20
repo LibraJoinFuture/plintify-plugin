@@ -27,11 +27,17 @@ Il plugin porta anche il connettore di Plintify (`https://app.plintify.com/api/m
 
 Le skill usano l'esecuzione del codice di Claude: va attivata nelle impostazioni. Gli script sono in Python. Il connettore chiede un account Plintify.
 
+## Il nome di Plintify nei documenti
+
+I Word e gli Excel che Claude crea con queste skill portano la riga «Generato con Plintify» nel piè di pagina, a destra, accanto al numero di pagina. Non c'è altrove: né nel testo né nelle celle dei fogli. Per toglierla basta chiederlo a Claude.
+
+Il logo in testa ai documenti è quello del tuo studio, se lo dai a Claude; altrimenti i documenti escono senza logo. Il logo di Plintify non c'è.
+
 ## Dati
 
 Gli script girano nell'ambiente di esecuzione del codice di Claude, sui file della tua conversazione: scrivono Word, Excel e PDF con le librerie Python e con LibreOffice, se c'è. Non si collegano a internet, non scaricano niente e non mandano dati a Plintify né ad altri. Quando una skill chiede di cercare una norma sul web, la ricerca la fa Claude con i suoi strumenti, come in ogni altra conversazione. Se colleghi Plintify a Claude, Claude legge i dati del tuo studio con gli strumenti di Plintify, dopo il tuo consenso; gli script restano come sopra.
 
-Che cosa eseguono, per intero: gli script Python in `skills/*/scripts/` (sorgente leggibile, nessun pacchetto da installare); da `stile.py`, LibreOffice senza interfaccia (`soffice --headless`), con un profilo temporaneo nella cartella di lavoro (`-env:UserInstallation`, un'opzione di LibreOffice, non una variabile d'ambiente), per ricalcolare le formule e fare il PDF, e `pdftotext` per rileggere il PDF prodotto; per misurare i testi, `stile.py` legge i file dei caratteri dalle cartelle dei font del sistema. Non leggono variabili d'ambiente, chiavi o credenziali. Gli indirizzi come `http://schemas.openxmlformats.org/...` nel codice sono i nomi degli schemi XML di Word ed Excel, scritti dentro i file: nessuno script li contatta.
+Che cosa eseguono, per intero: gli script Python in `skills/*/scripts/` (sorgente leggibile, nessun pacchetto da installare); da `stile.py`, LibreOffice senza interfaccia (`soffice --headless`), con un profilo temporaneo nella cartella di lavoro (`-env:UserInstallation`, un'opzione di LibreOffice, non una variabile d'ambiente), per ricalcolare le formule e fare il PDF, e `pdftotext` per rileggere il PDF prodotto; per misurare i testi, `stile.py` legge i file dei caratteri dalle cartelle dei font del sistema; per il logo del tuo studio e la riga del piè, se ci sono, legge `marchio/stile.json` nella cartella di lavoro, che scrive Claude quando glielo chiedi. Non leggono variabili d'ambiente, chiavi o credenziali. Gli indirizzi come `http://schemas.openxmlformats.org/...` nel codice sono i nomi degli schemi XML di Word ed Excel, scritti dentro i file: nessuno script li contatta.
 
 ## Avvertenza
 

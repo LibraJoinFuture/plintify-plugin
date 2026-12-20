@@ -3,8 +3,8 @@
 Grafica di stampa approvata (novembre 2026): Arial, testo a bandiera, testata solo sulla prima pagina (logo a sinistra, tipo di
 documento a destra, poi titolo del lavoro e riga dei dati), tabelle con la testata celeste e i fili chiari, totali su fascia chiara, il
 totale finale in un riquadro, firme con la riga e il nome sotto. Il piè di pagina lo scrive `salva`, uguale in ogni Word e in ogni
-foglio: a sinistra chi emette il documento (`Marchio.azienda`, se c'è), a destra la riga del piano e la pagina «N / M». Negli Excel la riga
-del piano sta anche in una cella in fondo al primo foglio.
+foglio: a sinistra chi emette il documento (`Marchio.azienda`, se c'è), a destra «Generato con Plintify» e la pagina «N / M». La riga sta solo
+nel piè, mai in una cella; si toglie se l'utente lo chiede. In testa il logo dello studio, se l'utente l'ha dato; mai quello di Plintify.
 
 Uso da python, con lo script accanto:
 
@@ -28,8 +28,9 @@ import sys
 from dataclasses import dataclass, field
 
 QUI = os.path.dirname(os.path.abspath(__file__))
-ASSETS = os.path.join(os.path.dirname(QUI), 'assets')
-CARTE_DEL_MARCHIO = '/mnt/session/uploads/azienda/marchio'
+# Le carte del marchio dello studio: `marchio/stile.json` nella cartella da cui Claude lancia gli script (il logo dello studio, la riga
+# del piè tolta a richiesta, i colori, i dati di chi emette). Le leggono tutti gli script con `Marchio.dalle_carte()`.
+CARTE_DEL_MARCHIO = os.path.join(os.getcwd(), 'marchio')
 F = 'Arial'   # c'è su ogni Windows e Mac; il server che stampa ha Liberation Sans, con le stesse misure
 
 
@@ -79,12 +80,14 @@ class Colori:
 
 @dataclass
 class Marchio:
-    """Chi emette il documento e come appare. `logo` è il file del logo (None: nessun logo, per esempio un atto di un altro ruolo, che
-    porta in testa `intestazione` come testo); `riga` è la riga del piano («Generato con Plintify» o None se il Business l'ha tolta).
+    """Chi emette il documento e come appare. `logo` è il file del logo dello studio che emette il documento, se l'utente lo dà (None,
+    il valore di partenza: nessun logo; il logo di Plintify non va mai in testa ai documenti dell'utente); un atto di un altro ruolo
+    porta in testa `intestazione` come testo. `riga` è «Generato con Plintify», solo nel piè di pagina (None se l'utente chiede di
+    toglierla).
     `emittente` dice all'applicazione chi emette il file: «azienda» (i suoi dati nel piè), «altro» (un atto di un altro ruolo: niente dati
     dell'azienda nel piè), «anonimo» (concorso anonimo: né dati né riga). `gara`: firma digitale al posto della firma a mano e PDF/A."""
     colori: Colori = field(default_factory=Colori.plintify)
-    logo: str | None = os.path.join(ASSETS, 'logo-plintify.png')
+    logo: str | None = None
     riga: str | None = 'Generato con Plintify'
     intestazione: list[str] = field(default_factory=list)
     emittente: str = 'azienda'
@@ -95,7 +98,8 @@ class Marchio:
 
     @staticmethod
     def dalle_carte(cartella: str = CARTE_DEL_MARCHIO) -> 'Marchio':
-        """Il marchio della sessione: `stile.json` fra le carte del marchio, se c'è; altrimenti quello di Plintify (logo, colori e riga)."""
+        """Il marchio della sessione: `stile.json` fra le carte del marchio, se c'è; altrimenti i colori di Plintify e la riga nel piè,
+        senza logo."""
         m = Marchio()
         percorso = os.path.join(cartella, 'stile.json')
         if not os.path.exists(percorso):
@@ -2134,8 +2138,6 @@ class NuovoExcel:
             g.chiudi()
         for f in self.fogli:
             f._chiudi_il_capitolo()
-        if self.m.riga and self.fogli:
-            self.fogli[0].riga_del_piano(self.m.riga)
         if self.m.emittente == 'anonimo':
             self.wb.properties.creator = ''
             self.wb.properties.lastModifiedBy = ''
@@ -2608,18 +2610,6 @@ class Foglio:
         segna_il_ruolo(self.ws, self.r, 'nota')
         self.r += 1
         return self.r - 1
-
-    def riga_del_piano(self, testo: str):
-        """La riga del piano in fondo al foglio, piccola e grigia, staccata dall'ultima riga: l'utente la può cancellare. Fuori dalla stampa:
-        lì la porta il piè di pagina."""
-        from openpyxl.styles import Alignment
-        r = self.ws.max_row + 1
-        c = self.ws.cell(r, 1, testo)
-        c.font = self.font(7.5, False, self.c.FAINT)
-        c.alignment = Alignment(horizontal='left', vertical='bottom', indent=1)
-        self.ws.row_dimensions[r].height = round(30 * GRANDE, 1)
-        segna_il_ruolo(self.ws, r, 'piano')
-        fuori_dalla_stampa(self.ws, r)
 
 
 # ── il cronoprogramma ───────────────────────────────────────────────────────

@@ -252,15 +252,6 @@ def scrivi(lista, uscita, marchio=None):
     ws.sheet_properties.pageSetUpPr.fitToPage = True
     stile.margini(ws)
     ws.print_options.horizontalCentered = True
-    if v.m.riga:
-        r = ultima + 2
-        stile.segna_il_ruolo(ws, r - 1, 'aria')
-        c = ws.cell(r, 1, v.m.riga)
-        c.font = v.font(7.5, False, v.c.FAINT)
-        c.alignment = Alignment(vertical='bottom', indent=1)
-        ws.row_dimensions[r].height = round(30 * stile.GRANDE, 1)
-        stile.segna_il_ruolo(ws, r, 'piano')
-        stile.fuori_dalla_stampa(ws, r)
 
     if lista['conti']:
         _conti(v, wb, lista)

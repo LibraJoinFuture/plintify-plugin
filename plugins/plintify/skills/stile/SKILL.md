@@ -17,7 +17,8 @@ Lo script `scripts/stile.py`, accanto a questo file, è una libreria python: la 
 import sys; sys.path.insert(0, '<cartella di questo skill>/scripts')
 from stile import Marchio, NuovoWord, NuovoExcel
 
-m = Marchio()                      # il marchio di Plintify: logo, colori e riga in fondo
+m = Marchio()                      # i colori e la riga «Generato con Plintify» nel piè; nessun logo
+# m = Marchio(logo='<il file del logo dello studio>')   se l'utente ti ha dato il logo del suo studio
 w = NuovoWord(m, 'Verbale di consegna dei lavori')
 w.titolo('Ristrutturazione del bagno', ['Via delle Rose 12, Fermo', 'Committente: Marco Bianchi', '23 novembre 2026'])
 w.sezione('1', 'Premesse'); w.testo('…')
@@ -33,15 +34,16 @@ w.salva('<cartella dei file da consegnare>/verbale-di-consegna.docx')
 
 ## Cosa fanno da soli
 
-- **La testata** è solo sulla prima pagina (Word) e in cima a ogni foglio (Excel): il logo a sinistra, il tipo di documento a destra.
-- **La riga «Generato con Plintify»** negli Excel va in una cella in fondo al primo foglio: la scrive `salva`. Non la togli e non la cambi tu; l'utente la può cancellare.
+- **La testata** è solo sulla prima pagina (Word) e in cima a ogni foglio (Excel): a sinistra il logo dello studio, se l'utente te l'ha dato, a destra il tipo di documento. Il logo di Plintify non va mai in testa a un documento dell'utente.
+- **La riga «Generato con Plintify»** sta solo nel piè di pagina di ogni Word e di ogni foglio di Excel, accanto alla pagina: la scrive `salva`, mai in una cella. Se l'utente chiede di toglierla, la togli: `Marchio(riga=None)`.
+- **Il logo dello studio e la riga tolta nei file degli script** (sal.py, nuovi_prezzi.py, chiusura.py): gli script leggono il marchio da `marchio/stile.json` nella cartella da cui li lanci. Se l'utente ti dà il logo, copialo lì e scrivi `{"logo": "<nome del file>"}`; se chiede di togliere la riga, `{"riga": null}` (le due chiavi possono stare insieme). Vale anche per `Marchio.dalle_carte()`.
 - **L'orientamento** lo decide l'uscita: verticale se il testo stampato resta leggibile come nel computo, altrimenti orizzontale per tutto il documento. I fogli sono già impostati per stare in una pagina di larghezza.
 
 ## Chi emette il documento
 
 Il logo è di chi emette il documento, cioè di chi lo firma e ne risponde: le regole, documento per documento, e le domande da fare prima di scrivere stanno in `chi-emette.md`, accanto a questo file. Leggilo prima di scrivere un documento. Nei pezzi:
 
-- `Marchio()`: un documento che l'utente emette a suo nome, col logo.
+- `Marchio()`: un documento che l'utente emette a suo nome; col logo del suo studio se te l'ha dato (`Marchio(logo=…)`), altrimenti senza logo. Il logo non lo chiedi apposta.
 - `m.senza_logo('Direzione dei lavori: Ing. Paolo Rossi')`: l'atto di un altro ruolo (SAL e verbali del direttore dei lavori, SCIA e CILA, certificato di pagamento): in testa chi lo emette, come testo, senza logo.
 - `m.per_la_gara()`: un documento di gara. Le firme diventano «Documento firmato digitalmente ai sensi del D.Lgs. 82/2005», e il PDF che ne fai va in PDF/A (`python3 scripts/stile.py pdf <file>` lo fa da sé in PDF/A-2b; per un altro documento, `--pdfa`). Lo stesso per un documento fuori dalla gara che l'utente dice di firmare digitalmente (un POS mandato via PEC).
 - `m.anonimo()`: un concorso di progettazione anonimo. Niente logo, intestazione, riga «Generato con Plintify» né nomi nelle proprietà del file; i nomi non li scrivi nemmeno tu, né nel testo né nel nome del file.

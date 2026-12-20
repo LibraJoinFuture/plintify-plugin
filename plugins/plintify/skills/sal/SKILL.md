@@ -27,7 +27,7 @@ Chi prepara gli atti lo scrivi in `prepara` {chi, fonte}, con la risposta alla d
 - `"impresa"` (anche senza la chiave): gli atti escono senza il logo dell'impresa, con in testa «Bozza predisposta dall'impresa per la Direzione dei lavori»; la bozza di fattura col logo dell'impresa.
 - `"direttore_dei_lavori"`: gli atti col logo dello studio; la bozza di fattura, che è dell'impresa, senza.
 
-La grafica è quella dei documenti di Plintify (logo, colori e riga «Generato con Plintify» della skill «stile», testata come il computo, Fonte come colonna di lavoro fuori stampa): la mette lo script, non la cambi tu.
+La grafica è quella dei documenti di Plintify (colori e riga «Generato con Plintify» nel piè di pagina della skill «stile», testata come il computo, Fonte come colonna di lavoro fuori stampa): la mette lo script, non la cambi tu. Il logo in testa è quello dello studio, se l'utente te l'ha dato; la riga si toglie se l'utente lo chiede. Tutte e due passano da `marchio/stile.json` nella cartella da cui lanci lo script (skill «stile», «Cosa fanno da soli»).
 
 Il formato del JSON e i conti sono nell'aiuto dello script (`python3 scripts/sal.py --help`): leggilo prima di scrivere il JSON. Ogni dato porta la sua fonte, cioè la carta e la pagina o il messaggio dell'utente. La fonte della ritenuta, dell'anticipazione e delle altre somme esce stampata nelle Note del Certificato, che va al committente: lì scrivi l'atto da cui viene il dato (il contratto con l'articolo o la pagina; se lo dice solo l'utente, «indicazione del direttore dei lavori» o di chi te lo dice, con la data), non «risposta dell'utente» o «messaggio dell'utente». Il JSON lo tieni fra i tuoi file di lavoro, accanto al file.
 

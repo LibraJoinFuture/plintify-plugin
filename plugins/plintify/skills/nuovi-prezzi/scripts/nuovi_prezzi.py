@@ -439,15 +439,6 @@ class _Veste:
         if (ws.row_dimensions[r].height or 0) < h * self.GRANDE:
             self.alto(ws, r, h)
 
-    def riga_del_piano(self, ws):
-        if self.m.riga:
-            r = ws.max_row + 2
-            stile.segna_il_ruolo(ws, r - 1, 'aria')
-            self.scrivi(ws, r, 1, self.m.riga, 7.5, colore=self.c.FAINT, rientro=1).alignment = Alignment(vertical='bottom', indent=1)
-            self.alto(ws, r, 30)
-            stile.fuori_dalla_stampa(ws, r)   # in stampa la riga la porta solo il piè di pagina
-            stile.segna_il_ruolo(ws, r, 'piano')
-
 
 SOLDI = DENARO
 
@@ -578,7 +569,6 @@ def scrivi(analisi, uscita, marchio=None):
     r = stile.firme_in_fondo(verbale, r + 1, larghe_vb[:stampa], [(firma, None) for firma in FIRME], None, v.font, c.MUT, c.INK)
     verbale.print_area = 'A1:%s%d' % (L(stampa), r)
     stile.tieni_con_la_successiva(verbale, *range(7 + len(fogli) - 1, r))   # le firme non restano sole: stanno con l'ultimo prezzo
-    v.riga_del_piano(fogli[0])
     stile.scrivi_le_righe_da_tenere(wb)
     # le intestazioni che la rilettura cerca («N.» dei fogli d'analisi e dei prezzi elementari, «Codice» del verbale) non si cambiano
     # nell'editor, come le etichette dei passi
