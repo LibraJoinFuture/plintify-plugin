@@ -14,7 +14,7 @@ Elenchi tutti i file che l'utente ti ha dato, anche quelli nelle sottocartelle, 
 
 **L'elenco delle voci del progetto**, se le carte lo hanno (l'elenco prezzi, il computo o la stima del progettista), lo scrivi in un file di lavoro a parte, con i codici e le descrizioni intere: è l'ossatura del computo (vedi `quantita.md` e `consegna.md`).
 
-Per i documenti scritti cerchi a parole nel loro testo con il codice, come faresti con grep, su tutti i documenti insieme, e leggi le pagine che rispondono; per quelli in Plintify, con `cerca_nei_documenti` e `cerca_nel_documento`. Le pagine senza testo e i disegni li guardi come immagine; di un documento che sta solo in Plintify chiedi il file all'utente (gli strumenti di Plintify danno il testo, non l'immagine della pagina).
+Per i documenti scritti cerchi a parole nel loro testo con il codice, come faresti con grep, su tutti i documenti insieme, e leggi le pagine che rispondono; per quelli in Plintify, con `cerca_nei_documenti` e `cerca_nel_documento`. Le pagine senza testo e i disegni li guardi come immagine; quelli in Plintify con `guarda_pagina`, se il connettore ce l'ha (skill «dati-dello-studio»).
 
 ## Passo 2: i capitoli
 

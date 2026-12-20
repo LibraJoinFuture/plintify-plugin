@@ -15,6 +15,7 @@ Questo file dice i passi e le regole che valgono sempre. Ogni passo ha il suo fi
 | `voci.md` | 3: le lavorazioni di un capitolo e le loro voci |
 | `quantita.md` | 3: le quantità, con la loro provenienza; le ipotesi, i quesiti e il confine con «da rilevare» |
 | `consegna.md` | 4 e 5: la ripresa dell'incerto, l'Excel, le domande che restano, le correzioni dopo la consegna |
+| `controllo.md` | alla fine di ogni passo: la lista delle regole da controllare, e lo script `scripts/controllo.py` prima della consegna |
 
 ## Le carte
 
@@ -27,11 +28,14 @@ Se Plintify è collegato a Claude (ci sono i suoi strumenti, come `elenca_docume
 0. **Prima di cominciare**, una volta, con una sola domanda all'utente se serve (le domande sono due e stanno nella stessa domanda):
    - **La base dei prezzi.** Se l'utente l'ha detta, anche a parole («il nostro listino», «il prezzario della regione»), non chiedi niente. Se ti ha dato un solo listino o un solo prezzario, prezzi con quello e lo dici in una riga. Se le strade sono più d'una, chiedi quale, con le sole strade che ci sono. Con due basi (un listino e un prezzario) le usi tutte e due: prevale quella che l'utente dice; se non lo dice, il listino, e il prezzario prezza ciò che il listino non ha. Senza nessuna base il computo si fa lo stesso: le righe restano senza prezzo, «da definire», e lo dici.
    - **Chi misura le grandezze che il progettista non ha scritto** e che stanno solo nei disegni. Se l'utente l'ha già detto non chiedi. Altrimenti due risposte, senza una raccomandata: «Le inserisci tu» (le righe restano con la quantità da compilare e la descrizione di che cosa misurare) e «Le misuro io dai disegni» (le misuri tu e ogni misura è dichiarata come tua, non confermata dal progettista). Ciò che le carte scrivono si prende dalle carte in tutti e due i casi.
+   - **Se l'utente non risponde** e va avanti con altro, non scegli in silenzio. Prima di cominciare il passo 1 gli dici, in una riga per domanda, che cosa farai e perché (per la base, quella che le carte o lo studio indicano, se ce n'è una). Cominci quando lui prosegue: il suo proseguire vale come risposta, e nel computo la scrivi come proposta tua accettata dal committente, con le parole di tutti e due.
 1. **Le carte** (`carte-e-capitoli.md`): l'inventario delle carte, quali valgono e quali sono superate, le regole della commessa in testa, l'elenco delle voci del progetto se c'è. Tutto nel file di lavoro della mappa.
 2. **I capitoli** (`carte-e-capitoli.md`): il lavoro richiesto diviso in capitoli, ognuno con che cosa comprende e che cosa no, le carte da leggere, dove sta ciò che si misura; le cose al confine fra capitoli; il perimetro; le domande al committente. Le domande le poni all'utente prima del passo 3, e le sue risposte valgono come una carta.
 3. **Capitolo per capitolo** (`voci.md`, `quantita.md`): le lavorazioni, le loro voci, le quantità con la loro provenienza. Ogni capitolo lo scrivi nel suo file di lavoro appena lo hai deciso.
 4. **La ripresa dell'incerto** (`consegna.md`): ogni riga senza quantità o senza prezzo, qualunque nome abbia il suo stato, ogni dubbio, ogni voce dell'elenco del progetto senza riga.
-5. **La consegna** (`consegna.md`): l'Excel con i fogli «Computo», «Ipotesi» e «Quesiti al progettista», controllato in stampa; il controllo delle regole di questa skill, una per una, sui file di lavoro; il riepilogo delle ipotesi, le domande che restano e ciò che del metodo non hai potuto rispettare.
+5. **La consegna** (`consegna.md`): l'Excel con i fogli «Computo», «Ipotesi» e «Quesiti al progettista», controllato in stampa; lo script del controllo; il riepilogo delle ipotesi, le domande che restano e ogni regola che il controllo segna come non rispettata.
+
+**Alla fine di ogni passo, dal passo 0 al passo 5, il controllo del passo** (`controllo.md`): prima di cominciare il passo successivo controlli le regole di quel passo e quelle che valgono sempre, sui file di lavoro, e scrivi l'esito di ognuna nel file di lavoro del controllo. Ciò che puoi ancora rispettare lo rispetti prima di andare avanti.
 
 ## Le regole che valgono sempre
 

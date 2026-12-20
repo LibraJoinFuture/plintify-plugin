@@ -78,7 +78,7 @@ python3 scripts/nuovi_prezzi.py controlla <uscita.xlsx>
   elemento in una versione nuova.
 - Prima di consegnare, il controllo delle regole: rileggi le regole di questa skill, una per una, e scrivi in un file di lavoro se
   le hai rispettate, controllando sul file e sul JSON, non sul ricordo della conversazione. Ciò che non hai rispettato lo
-  fai adesso; ciò che non puoi fare lo scrivi nel messaggio di consegna, con il perché e che cosa cambia, senza che l'utente lo chieda.
+  fai adesso; ciò che non puoi fare lo scrivi nel messaggio di consegna, regola per regola, con il perché e che cosa cambia, separato da ciò che il documento non comprende, senza che l'utente lo chieda.
 - La grafica la scrive lo script, con la skill «stile» (colori, logo e riga «Generato con Plintify»): non la cambi tu. Chi prepara il file lo scrivi in `prepara` {chi, fonte},
   con la risposta alla domanda di `chi-emette.md` della skill «stile» («Lo firmi tu come direttore dei lavori o lo prepari per lui?») o la carta che lo dice,
   come nel SAL: `"impresa"` (anche senza la chiave) esce senza il logo dell'impresa, con in testa «Bozza predisposta dall'impresa per

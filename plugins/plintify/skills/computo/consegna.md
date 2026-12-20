@@ -35,13 +35,11 @@ Il computo si consegna come file Excel. Se c'è la skill `stile`, lo scrivi coi 
 
 ## Prima di consegnare: il controllo delle regole
 
-Prima di dire che il computo è finito rileggi le regole di questa skill (quelle che valgono sempre, in `SKILL.md`, e quelle dei file dei passi) e scrivi in un file di lavoro (per esempio `lavoro/controllo.md`) una riga per regola: rispettata, oppure dove e come non lo è, con le righe del computo che tocca. Controlli sui file di lavoro e sul computo, non sul ricordo della conversazione.
-
-Ciò che non hai rispettato lo fai adesso, e correggi il computo. Ciò che non puoi fare (una carta che non hai, un punto che aspetta la risposta dell'utente) lo scrivi nel messaggio di consegna, con il perché e con quanto può spostare il totale: l'utente non deve chiedertelo.
+Il controllo l'hai scritto alla fine di ogni passo (`controllo.md`). Ora lo completi col passo 5 e lanci lo script del controllo sul file di lavoro: finché dice che il controllo è incompleto, lo completi. Ciò che non hai rispettato e puoi ancora fare lo fai adesso, correggi il computo e aggiorni la riga. Ciò che non puoi fare (una carta che non hai, un punto che aspetta la risposta dell'utente) resta «non rispettata», con il perché e quanto può spostare il totale.
 
 ## Che cosa dici all'utente
 
-Con il file: il totale e quante righe sono complete; il riepilogo delle ipotesi (che cosa hai assunto e quanto muove); i quesiti al progettista; ciò che del metodo non hai potuto rispettare, dal controllo delle regole; le domande che restano, tutte insieme, ognuna con le risposte possibili. Che cosa hai misurato e come, in parole e numeri e con le carte usate, lo dici, perché serve a chi usa il documento.
+Con il file: il totale e quante righe sono complete; il riepilogo delle ipotesi (che cosa hai assunto e quanto muove); i quesiti al progettista; ogni regola che lo script del controllo stampa come non rispettata, nessuna esclusa, una per una con il perché e quanto può spostare, separata da ciò che il computo non comprende; le domande che restano, tutte insieme, ognuna con le risposte possibili. Che cosa hai misurato e come, in parole e numeri e con le carte usate, lo dici, perché serve a chi usa il documento.
 
 ## Dopo la consegna
 

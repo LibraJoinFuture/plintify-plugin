@@ -915,6 +915,8 @@ def disponi(dati, marchio=None):
                               'I': (p['percentuale'], FORMATO_PERCENTO), 'J': p['fonte']})
                 righe.append((p['sal'], r))
             righe_lib[v['codice']] = righe
+    if pubblico:
+        lib.firme(['Il direttore dei lavori', "L'esecutore"])   # nel pubblico il libretto lo firmano il direttore dei lavori e l'esecutore (D.M. 49/2018)
 
     # Registro: prezzo, quantità e importo a tutto il SAL precedente e a tutto il SAL.
     reg = _Foglio(wb, 'Registro', C, 'Registro di contabilità a tutto il SAL n. %d' % n,
